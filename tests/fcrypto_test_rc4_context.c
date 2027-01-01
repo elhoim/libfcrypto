@@ -1562,6 +1562,155 @@ int fcrypto_test_rc4_crypt_rfc6229_256bit(
 
  /* typos:enable */
 
+/* Tests the libfcrypto_rc4_crypt function with the largest key and data provided in parts
+ * The expected output data was verified with a separate RC4 implementation
+ * Returns 1 if successful or 0 if not
+ */
+int fcrypto_test_rc4_crypt_in_parts(
+     void )
+{
+	uint8_t expected_output_data[ 32 ] = {
+		0x5e, 0x2e, 0xb7, 0xb2, 0x0d, 0x86, 0x86, 0x4f, 0x73, 0xd3, 0x9d, 0xd9, 0x5c, 0x5a, 0x15, 0x25,
+		0xd5, 0x19, 0x05, 0xd9, 0xa6, 0x5a, 0xa2, 0xd2, 0x97, 0x90, 0x81, 0x46, 0xcd, 0xbd, 0x48, 0x83 };
+
+	uint8_t input_data[ 32 ];
+	uint8_t key[ 256 ];
+	uint8_t output_data[ 32 ];
+
+	libcerror_error_t *error              = NULL;
+	libfcrypto_rc4_context_t *rc4_context = NULL;
+	int key_index                         = 0;
+	int result                            = 0;
+
+	/* Initialize test
+	 */
+	for( key_index = 0;
+	     key_index < 256;
+	     key_index++ )
+	{
+		key[ key_index ] = (uint8_t) key_index;
+	}
+	if( memory_set(
+	     input_data,
+	     0,
+	     sizeof( uint8_t ) * 32 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libfcrypto_rc4_context_initialize(
+	          &rc4_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "rc4_context",
+	 rc4_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfcrypto_rc4_context_set_key(
+	          rc4_context,
+	          key,
+	          2048,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	result = libfcrypto_rc4_crypt(
+	          rc4_context,
+	          input_data,
+	          13,
+	          output_data,
+	          13,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfcrypto_rc4_crypt(
+	          rc4_context,
+	          &( input_data[ 13 ] ),
+	          19,
+	          &( output_data[ 13 ] ),
+	          19,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          output_data,
+	          expected_output_data,
+	          32 );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Clean up
+	 */
+	result = libfcrypto_rc4_context_free(
+	          &rc4_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "rc4_context",
+	 rc4_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( rc4_context != NULL )
+	{
+		libfcrypto_rc4_context_free(
+		 &rc4_context,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1620,6 +1769,10 @@ int main(
 	FCRYPTO_TEST_RUN(
 	 "libfcrypto_rc4_crypt with RFC 6229 test vector and 256-bit key",
 	 fcrypto_test_rc4_crypt_rfc6229_256bit );
+
+	FCRYPTO_TEST_RUN(
+	 "libfcrypto_rc4_crypt in parts",
+	 fcrypto_test_rc4_crypt_in_parts );
 
 	return( EXIT_SUCCESS );
 

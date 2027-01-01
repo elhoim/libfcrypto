@@ -657,7 +657,7 @@ on_error:
 int fcrypto_test_blowfish_context_set_key(
      void )
 {
-	uint8_t key[ 5 ] = { 't', 'e', 's', 't', '1' };
+	uint8_t key[ 57 ] = { 't', 'e', 's', 't', '1' };
 
 	libcerror_error_t *error                        = NULL;
 	libfcrypto_blowfish_context_t *blowfish_context = NULL;
@@ -741,6 +741,42 @@ int fcrypto_test_blowfish_context_set_key(
 	          blowfish_context,
 	          key,
 	          24,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfcrypto_blowfish_context_set_key(
+	          blowfish_context,
+	          key,
+	          44,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfcrypto_blowfish_context_set_key(
+	          blowfish_context,
+	          key,
+	          456,
 	          &error );
 
 	FCRYPTO_TEST_ASSERT_EQUAL_INT(
@@ -2206,6 +2242,168 @@ int fcrypto_test_blowfish_crypt_with_test_vectors(
 	return( result );
 }
 
+/* Tests the libfcrypto_blowfish_crypt_ecb function with multiple blocks and different key sizes
+ * The expected encrypted data was verified with OpenSSL
+ * Returns 1 if successful or 0 if not
+ */
+int fcrypto_test_blowfish_crypt_ecb_with_key_sizes(
+     void )
+{
+	uint8_t key[ 56 ] = {
+		0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+		0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f,
+		0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f,
+		0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47 };
+
+	uint8_t unencrypted_data[ 16 ] = {
+		0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f };
+
+	uint8_t expected_encrypted_data[ 3 ][ 16 ] = {
+		{ 0x0a, 0xb9, 0x25, 0x9f, 0x68, 0x2b, 0xc1, 0xdb, 0xb9, 0xe0, 0xb4, 0xf9, 0x94, 0x23, 0x0e, 0x52 },
+		{ 0x74, 0xf9, 0xf7, 0x31, 0xd3, 0xec, 0x46, 0x96, 0xd4, 0x6c, 0x9a, 0x9f, 0x50, 0xee, 0x21, 0xd0 },
+		{ 0x4d, 0xa1, 0x66, 0x8e, 0xc2, 0xea, 0xea, 0x4a, 0x04, 0x6d, 0x90, 0xe0, 0x68, 0x80, 0x75, 0x9a } };
+
+	size_t key_bit_sizes[ 3 ] = { 32, 104, 448 };
+
+	uint8_t output_data[ 16 ];
+
+	libcerror_error_t *error                        = NULL;
+	libfcrypto_blowfish_context_t *blowfish_context = NULL;
+	int result                                      = 0;
+	int test_index                                  = 0;
+
+	/* Initialize test
+	 */
+	result = libfcrypto_blowfish_context_initialize(
+	          &blowfish_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "blowfish_context",
+	 blowfish_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	for( test_index = 0;
+	     test_index < 3;
+	     test_index++ )
+	{
+		result = libfcrypto_blowfish_context_set_key(
+		          blowfish_context,
+		          key,
+		          key_bit_sizes[ test_index ],
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = libfcrypto_blowfish_crypt_ecb(
+		          blowfish_context,
+		          LIBFCRYPTO_BLOWFISH_CRYPT_MODE_ENCRYPT,
+		          unencrypted_data,
+		          16,
+		          output_data,
+		          16,
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = memory_compare(
+		          output_data,
+		          expected_encrypted_data[ test_index ],
+		          16 );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		result = libfcrypto_blowfish_crypt_ecb(
+		          blowfish_context,
+		          LIBFCRYPTO_BLOWFISH_CRYPT_MODE_DECRYPT,
+		          expected_encrypted_data[ test_index ],
+		          16,
+		          output_data,
+		          16,
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = memory_compare(
+		          output_data,
+		          unencrypted_data,
+		          16 );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+	}
+	/* Clean up
+	 */
+	result = libfcrypto_blowfish_context_free(
+	          &blowfish_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "blowfish_context",
+	 blowfish_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( blowfish_context != NULL )
+	{
+		libfcrypto_blowfish_context_free(
+		 &blowfish_context,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -2264,6 +2462,10 @@ int main(
 	FCRYPTO_TEST_RUN(
 	 "libfcrypto_blowfish_crypt_with_test_vectors",
 	 fcrypto_test_blowfish_crypt_with_test_vectors );
+
+	FCRYPTO_TEST_RUN(
+	 "libfcrypto_blowfish_crypt_ecb with key sizes",
+	 fcrypto_test_blowfish_crypt_ecb_with_key_sizes );
 
 	return( EXIT_SUCCESS );
 

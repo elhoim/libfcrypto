@@ -28,6 +28,11 @@
 #include <stdlib.h>
 #endif
 
+/* Prevent compiler warnings about the use of the deprecated libfcrypto_des3_crypt
+ */
+#undef LIBFCRYPTO_DEPRECATED
+#define LIBFCRYPTO_DEPRECATED
+
 #include "fcrypto_test_libcerror.h"
 #include "fcrypto_test_libfcrypto.h"
 #include "fcrypto_test_macros.h"
@@ -1632,6 +1637,377 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfcrypto_des3_crypt_ecb function with multiple blocks and different key sizes
+ * The expected encrypted data was verified with OpenSSL
+ * Returns 1 if successful or 0 if not
+ */
+int fcrypto_test_des3_crypt_ecb_with_key_sizes(
+     void )
+{
+	uint8_t key[ 24 ] = {
+		0x01, 0xea, 0x97, 0xbf, 0x45, 0x1c, 0xa8, 0x15, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01,
+		0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10 };
+
+	uint8_t unencrypted_data[ 24 ] = {
+		0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66,
+		0x46, 0x45, 0x44, 0x43, 0x42, 0x41, 0x39, 0x38 };
+
+	uint8_t expected_encrypted_data[ 3 ][ 24 ] = {
+		{ 0x8c, 0x53, 0x75, 0xe8, 0xc7, 0x1f, 0x9a, 0x81, 0xc7, 0xe4, 0x81, 0x73, 0xeb, 0x68, 0x9c, 0x4b,
+		  0x48, 0x0c, 0xd7, 0x4a, 0x24, 0x06, 0x8c, 0xd0 },
+		{ 0x62, 0x53, 0x76, 0x24, 0x9e, 0x67, 0x8b, 0xa6, 0x79, 0x10, 0x7f, 0x0b, 0x56, 0x3d, 0x19, 0xb2,
+		  0xc8, 0x6f, 0x16, 0x6d, 0x94, 0xc7, 0xac, 0x87 },
+		{ 0x53, 0xaf, 0xa3, 0x8b, 0x75, 0xc7, 0x00, 0x5e, 0x9e, 0xc0, 0xf0, 0x8b, 0x1b, 0x5a, 0xac, 0x06,
+		  0xe2, 0x3e, 0x28, 0x93, 0xc2, 0x54, 0x6d, 0xf2 } };
+
+	size_t key_bit_sizes[ 3 ] = { 64, 128, 192 };
+
+	uint8_t output_data[ 24 ];
+
+	libcerror_error_t *error                = NULL;
+	libfcrypto_des3_context_t *des3_context = NULL;
+	int result                              = 0;
+	int test_index                          = 0;
+
+	/* Initialize test
+	 */
+	result = libfcrypto_des3_context_initialize(
+	          &des3_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "des3_context",
+	 des3_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	for( test_index = 0;
+	     test_index < 3;
+	     test_index++ )
+	{
+		result = libfcrypto_des3_context_set_key(
+		          des3_context,
+		          key,
+		          key_bit_sizes[ test_index ],
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = libfcrypto_des3_crypt_ecb(
+		          des3_context,
+		          LIBFCRYPTO_DES3_CRYPT_MODE_ENCRYPT,
+		          unencrypted_data,
+		          24,
+		          output_data,
+		          24,
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = memory_compare(
+		          output_data,
+		          expected_encrypted_data[ test_index ],
+		          24 );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		result = libfcrypto_des3_crypt_ecb(
+		          des3_context,
+		          LIBFCRYPTO_DES3_CRYPT_MODE_DECRYPT,
+		          expected_encrypted_data[ test_index ],
+		          24,
+		          output_data,
+		          24,
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = memory_compare(
+		          output_data,
+		          unencrypted_data,
+		          24 );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+	}
+	/* Clean up
+	 */
+	result = libfcrypto_des3_context_free(
+	          &des3_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "des3_context",
+	 des3_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( des3_context != NULL )
+	{
+		libfcrypto_des3_context_free(
+		 &des3_context,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libfcrypto_des3_crypt function
+ * Returns 1 if successful or 0 if not
+ */
+int fcrypto_test_des3_crypt(
+     void )
+{
+	uint8_t key[ 8 ] = {
+		0x01, 0xea, 0x97, 0xbf, 0x45, 0x1c, 0xa8, 0x15 };
+
+	uint8_t encrypted_data[ 8 ] = {
+		0xc2, 0x0d, 0x08, 0x10, 0x9a, 0x04, 0x04, 0xbf };
+
+	uint8_t unencrypted_data[ 8 ] = {
+		0x40, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00 };
+
+	uint8_t output_data[ 8 ];
+
+	libcerror_error_t *error                = NULL;
+	libfcrypto_des3_context_t *des3_context = NULL;
+	int result                              = 0;
+
+	/* Initialize test
+	 */
+	result = libfcrypto_des3_context_initialize(
+	          &des3_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "des3_context",
+	 des3_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfcrypto_des3_context_set_key(
+	          des3_context,
+	          key,
+	          64,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test decrypting a buffer of data
+	 */
+	result = libfcrypto_des3_crypt(
+	          des3_context,
+	          LIBFCRYPTO_DES3_CRYPT_MODE_DECRYPT,
+	          encrypted_data,
+	          8,
+	          output_data,
+	          8,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          output_data,
+	          unencrypted_data,
+	          8 );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test encrypting a buffer of data
+	 */
+	result = libfcrypto_des3_crypt(
+	          des3_context,
+	          LIBFCRYPTO_DES3_CRYPT_MODE_ENCRYPT,
+	          unencrypted_data,
+	          8,
+	          output_data,
+	          8,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          output_data,
+	          encrypted_data,
+	          8 );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test error cases
+	 */
+	result = libfcrypto_des3_crypt(
+	          NULL,
+	          LIBFCRYPTO_DES3_CRYPT_MODE_DECRYPT,
+	          encrypted_data,
+	          8,
+	          output_data,
+	          8,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfcrypto_des3_crypt(
+	          des3_context,
+	          -1,
+	          encrypted_data,
+	          8,
+	          output_data,
+	          8,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The output data is not changed on error
+	 */
+	result = memory_compare(
+	          output_data,
+	          encrypted_data,
+	          8 );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Clean up
+	 */
+	result = libfcrypto_des3_context_free(
+	          &des3_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "des3_context",
+	 des3_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( des3_context != NULL )
+	{
+		libfcrypto_des3_context_free(
+		 &des3_context,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1674,6 +2050,14 @@ int main(
 	FCRYPTO_TEST_RUN(
 	 "libfcrypto_des3_crypt_ecb",
 	 fcrypto_test_des3_crypt_ecb );
+
+	FCRYPTO_TEST_RUN(
+	 "libfcrypto_des3_crypt_ecb with key sizes",
+	 fcrypto_test_des3_crypt_ecb_with_key_sizes );
+
+	FCRYPTO_TEST_RUN(
+	 "libfcrypto_des3_crypt",
+	 fcrypto_test_des3_crypt );
 
 	return( EXIT_SUCCESS );
 

@@ -2272,6 +2272,170 @@ int fcrypto_test_serpent_crypt_ecb_nessie_128bit(
 	return( result );
 }
 
+/* Tests the libfcrypto_serpent_crypt_ecb function with multiple blocks and different key sizes
+ * The expected encrypted data was verified with libgcrypt
+ * Returns 1 if successful or 0 if not
+ */
+int fcrypto_test_serpent_crypt_ecb_with_key_sizes(
+     void )
+{
+	uint8_t key[ 32 ] = {
+		0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+		0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f };
+
+	uint8_t unencrypted_data[ 32 ] = {
+		0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+		0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f };
+
+	uint8_t expected_encrypted_data[ 3 ][ 32 ] = {
+		{ 0x4c, 0x7d, 0x8a, 0x32, 0x80, 0x72, 0xa2, 0x2c, 0x82, 0x3e, 0x4a, 0x1f, 0x3a, 0xcd, 0xa1, 0x6d,
+		  0x1f, 0xe3, 0x1a, 0xba, 0x98, 0x24, 0xfb, 0x1b, 0x33, 0xb4, 0x25, 0x82, 0x29, 0x13, 0x88, 0xdb },
+		{ 0x75, 0x3d, 0x5b, 0x42, 0xd8, 0x66, 0x72, 0xfb, 0x29, 0x07, 0x0c, 0x4f, 0xe4, 0xea, 0xaf, 0x4c,
+		  0x4c, 0xc2, 0x21, 0x27, 0x0d, 0x91, 0xe7, 0x43, 0xca, 0x7b, 0x9d, 0x9e, 0x4e, 0x1e, 0xbe, 0x65 },
+		{ 0xde, 0x26, 0x9f, 0xf8, 0x33, 0xe4, 0x32, 0xb8, 0x5b, 0x2e, 0x88, 0xd2, 0x70, 0x1c, 0xe7, 0x5c,
+		  0xe5, 0x34, 0xb9, 0x36, 0xd9, 0xdf, 0x2f, 0xc0, 0x53, 0xbe, 0xe5, 0xed, 0x26, 0x8f, 0xc6, 0x8c } };
+
+	size_t key_bit_sizes[ 3 ] = { 128, 192, 256 };
+
+	uint8_t output_data[ 32 ];
+
+	libcerror_error_t *error                      = NULL;
+	libfcrypto_serpent_context_t *serpent_context = NULL;
+	int result                                    = 0;
+	int test_index                                = 0;
+
+	/* Initialize test
+	 */
+	result = libfcrypto_serpent_context_initialize(
+	          &serpent_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NOT_NULL(
+	 "serpent_context",
+	 serpent_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test regular cases
+	 */
+	for( test_index = 0;
+	     test_index < 3;
+	     test_index++ )
+	{
+		result = libfcrypto_serpent_context_set_key(
+		          serpent_context,
+		          key,
+		          key_bit_sizes[ test_index ],
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = libfcrypto_serpent_crypt_ecb(
+		          serpent_context,
+		          LIBFCRYPTO_SERPENT_CRYPT_MODE_ENCRYPT,
+		          unencrypted_data,
+		          32,
+		          output_data,
+		          32,
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = memory_compare(
+		          output_data,
+		          expected_encrypted_data[ test_index ],
+		          32 );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		result = libfcrypto_serpent_crypt_ecb(
+		          serpent_context,
+		          LIBFCRYPTO_SERPENT_CRYPT_MODE_DECRYPT,
+		          expected_encrypted_data[ test_index ],
+		          32,
+		          output_data,
+		          32,
+		          &error );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FCRYPTO_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = memory_compare(
+		          output_data,
+		          unencrypted_data,
+		          32 );
+
+		FCRYPTO_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+	}
+	/* Clean up
+	 */
+	result = libfcrypto_serpent_context_free(
+	          &serpent_context,
+	          &error );
+
+	FCRYPTO_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "serpent_context",
+	 serpent_context );
+
+	FCRYPTO_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( serpent_context != NULL )
+	{
+		libfcrypto_serpent_context_free(
+		 &serpent_context,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* TODO implement more test vectors
  */
 
@@ -2325,6 +2489,10 @@ int main(
 	FCRYPTO_TEST_RUN(
 	 "libfcrypto_serpent_crypt_ecb with NESSIE test vector and 128-bit key",
 	 fcrypto_test_serpent_crypt_ecb_nessie_128bit );
+
+	FCRYPTO_TEST_RUN(
+	 "libfcrypto_serpent_crypt_ecb with key sizes",
+	 fcrypto_test_serpent_crypt_ecb_with_key_sizes );
 
 	return( EXIT_SUCCESS );
 
